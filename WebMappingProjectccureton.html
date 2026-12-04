@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Light Emissions VS Population Density</title>
+
+    <!-- Load the ArcGIS Maps SDK for JavaScript from CDN -->
+    <script type="module" src="https://js.arcgis.com/5.2/"></script>
+
+    <!-- Load the CSS for the widgets -->
+    <link rel="stylesheet" href="https://js.arcgis.com/5.2/esri/themes/light/main.css" />
+    
+    <!-- Load the CSS styles -->
+    <style>
+        html,
+        body {
+            height: 100%;
+            width: 100%;
+            padding: 0;
+            margin: 0;
+            background-color: rgb(32, 32, 32);
+            display: grid;
+            place-items: center;
+        }
+
+        #viewDiv {
+            width: 80%;
+            aspect-ratio: 16/9;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-family: Arial;
+            font-size: 48px;
+            font-weight: bold;
+            color: rgb(249, 255, 168);
+            -webkit-text-stroke-width: 1.5px;
+            -webkit-text-stroke-color: orangered;
+        }
+
+        h2 {
+            font-family: Arial;
+            font-size: 32px;
+            font-weight: bold;
+            color: rgb(249, 255, 168);
+            -webkit-text-stroke-width: 1px;
+            -webkit-text-stroke-color: orangered;
+        }
+
+        p {
+            display: flex;
+            width: 60%;
+            justify-content: center;
+            font-family: Arial;
+            font-size: 18px;
+            color: white;
+        }
+
+        ul {
+            font-family: Arial;
+            font-size: 16px;
+            color: white;
+        }
+
+        img {
+            height: 500px;
+        }
+    </style>
+
+    <!-- Load the JavaScript -->
+    <script type="module">
+        // Import the needed modules into the JavaScript
+        const [OpacityVariable, RasterFunction, ClassBreaksRenderer, Color] = await $arcgis.import(["@arcgis/core/renderers/visualVariables/OpacityVariable.js", "@arcgis/core/layers/support/RasterFunction.js", "@arcgis/core/renderers/ClassBreaksRenderer.js", "@arcgis/core/Color.js"]);
+        const [Map, ImageryLayer] = await $arcgis.import([
+            "@arcgis/core/Map.js",
+            "@arcgis/core/layers/ImageryLayer.js"
+        ]);
+        
+        const viewElement = document.querySelector("arcgis-map");
+
+        const popupComponent = document.querySelector("arcgis-popup");
+
+
+        await viewElement.viewOnReady();
+
+        const myMap = viewElement.map
+
+        //Light Layer
+        let lightLayer = new ImageryLayer({
+            portalItem: {
+                id: "edabcbb5407547f5bc883018eb6e7986"
+            },
+            popupTemplate: {
+                title: "Light Emissions",
+                content: "This area has an average radiance value of <b>{Raster.ServicePixelValue}</b>.</br></br>Click on the arrow buttons to view the population density for the area."
+            },
+            title: "VIIRS Nighttime Light Level Cloud-Free Composite (2025)",
+            opacity: 0.5
+            
+        });
+
+        //Population Layer
+        let popLayer = new ImageryLayer({
+            portalItem: {
+                id: "a9fea1ecd1ba4f7db80a0f667fbc508b"
+            },
+            popupTemplate: {
+                title: "Population Density",
+                content: "There are roughly <b>{Raster.ServicePixelValue}</b> people in every square kilometer in this area.</br></br>Click on the arrow buttons to view the average radiance for the area."
+            },
+            title: "Average People Per Square Kilometer (2020)",
+            
+            opacity: 0.4
+        });
+
+
+        //Renderer for population layer
+        const popRenderer = new ClassBreaksRenderer({
+            classBreakInfos: [
+                { symbol:{ type: "simple-fill", color: new Color("#00000000")}, label: "No Data" }, 
+                { minValue: 0, maxValue: 1,  symbol: { type: "simple-fill", color: new Color("#464e46")}, label: "<1" },
+                { minValue: 1, maxValue: 5,  symbol: { type: "simple-fill", color: new Color("#678267") }, label: "1 - 5" },
+                { minValue: 5, maxValue: 25,  symbol: { type: "simple-fill", color: new Color("#7aa87a") }, label: "5 - 25" },
+                { minValue: 25, maxValue: 250,  symbol: { type: "simple-fill", color: new Color("#5c905c") }, label: "25 - 250" },
+                { minValue: 250, maxValue: 1000,  symbol: { type: "simple-fill", color: new Color("#3e723e") }, label: "250 - 1,000" },
+                { minValue: 1000, maxValue: 99999999,  symbol: { type: "simple-fill", color: new Color("#1b5e20") }, label: ">1000" },
+            ]
+        });
+
+        popLayer.renderer = popRenderer;
+
+
+        
+        //Add Layers
+        myMap.add(popLayer);
+        myMap.add(lightLayer);
+
+
+
+
+        // Click listener for popup Component
+        viewElement.addEventListener("arcgisViewClick", (event) => {
+            const { mapPoint } = event.detail;
+            const currLocation = event.mapPoint;
+
+
+            popupComponent.location = mapPoint;
+            popupComponent.heading = "You clicked here";
+            popupComponent.content = "Latitude: " + mapPoint.latitude.toFixed(3) + ", Longitude: " + mapPoint.longitude.toFixed(3);
+            popupComponent.open = true;
+        });
+
+
+
+
+
+
+
+        //Layer List
+        const layerList = document.querySelector("arcgis-layer-list");
+        layerList.listItemCreatedFunction = (event) => {
+            const {item} = event;
+
+            //Slider Inclusion
+            const slider = document.createElement("input");
+            slider.type = "range";
+            slider.min = 0;
+            slider.max = 1;
+            slider.step = 0.01;
+            slider.value = item.layer.opacity ?? 0.5;
+
+            //Slider interactivity
+            slider.addEventListener("input", () => {
+                item.layer.opacity = parseFloat(slider.value);
+            });
+
+            //Slider Panel
+            item.panel = {
+                content: [
+                    "Opacity",
+                    slider
+                ],
+                icon: "sliders-horizontal"
+            };
+        };
+
+    </script>
+</head>
+
+<!-- Web page body -->
+
+<body>
+
+    <!-- The image element -->
+    <img src="https://assets2.cbsnewsstatic.com/hub/i/r/2017/04/14/a1450d32-4914-4f48-973b-1185c049d614/thumbnail/620x500/506b1f18cda056d741fc6acc46fa9aac/170413-nasa-earth-night-asia.jpg"/>
+
+    <!-- The header element -->
+    <h1>Light Emissions VS Population Density</h1>
+
+    <!-- The report -->
+    <h2>Intro</h2>
+    <p>I decided to do a comparison of light emissions and population density for my project. Maps of light emissions across the planet are something that I had always found interesting, so I wanted to showcase the trends that can be uncovered between these two data points. 
+    </p>
+    <h2>Analysis</h2>
+    <p>The population is measured from data from 2020, determining people per square kilometer. Light emissions are measured by VIIRS radiation levels from 2025, with measurements taken at nighttime using the average of multiple cloudless measurements. The first immediately noticeable 
+        trend that you may notice is that generally, areas with high population density have very high radiance. This makes sense because people organize around cities when people live that close together, and urban cities tend to emit a lot of light. You can also see the general extent of 
+        metropolitan areas this way. Since there is more radiance reflected towards the poles of Earth, it is also difficult to examine places like New Zealand and Tasmania. However, things get interesting when you examine areas that go against this trend: high population areas with low radiance, 
+        and low population areas with high radiance. </br> </br>
+        The most obvious explanation for high population areas with low radiance is a lack of energy infrastructure to sustain a brightly lit city. This is usually because the country itself is too poor to sustain the building of this infrastructure. Harsh geography and violent conditions can also
+        exacerbate this—something you can see in a place like Ukraine or North Korea. Southeast Asia is a great place to visualize this. Indonesia has an incredible population but has very low radiance outside of Java due to its relative poverty and harsh geography in places like Sumatra. Some 
+        areas of Sumatra have hundreds of people living there but no radiance at all. Thailand on the other hand has relatively favorable geography and economy compared to its neighbors. As a result, you can almost map out Thailand's borders simply by looking at where the radiance cuts off.  
+        Areas with low population, but high radiance can be seen as the opposite of the above—evidence of countries with good energy infrastructure to support even its rural populations. Countries like Spain, China, and the United States all have patches of relatively high radiance even in areas 
+        with less than five people per square kilometer outside of places like mountains and deserts. </p>
+    <h2>Conclusion</h2>
+    <p>By examining the trends between population and radiance, you can identify many different things about what occurs on the ground in these locations. You can determine which areas have strong energy infrastructure, which tends to coincide with the overall quality of life of the people living 
+        there. You can consequently use this to determine areas that are in the most need of more support in their infrastructure. Certain countries have incredible infrastructure compared to their neighbors as well to the point that their borders are almost delineated by where their radiance 
+        stops. This could also might not be considered a universally good thing. Some raise concerns over topics like light pollution and believe that we need to tone down the amount of lights at night for various reasons. This analysis does not determine everything, and there are areas that defy 
+        the trends that I have outlined here, but it is astounding how much you can observe about the people living on the ground simply by examining light emissions from space. </p>
+
+
+    <h2>Technical Inclusions</h2>
+    <!-- The unordered list element -->
+    <ul>
+        <!-- The list items -->
+        <li>Basic Map Component</li><ul>
+            <li>Uses a dark basemap that labels where major cities and countries are located.</li>
+        </ul>
+        <li>Popup Component<ul>
+            <li>Uses popup templates from the layers with some overrides.</li>
+            <li>Can be clicked through to cycle from radiance to population density.</li>
+            <li>Can be docked to the top right.</li>
+        </ul></li>
+        <li>Coordinate Conversion</li><ul>
+            <li>Activates on click.</li>
+            <li>Used to make sure that you can track the latitude and longitude of the areas that you click.</li>
+        </ul>
+        <li>Zoom Buttons</li>
+        <li>Fullscreen Button</li><ul>
+            <li>The map scope is large, so it is a good idea to expand the viewing window as much as possible.</li>
+        </ul>
+        <li>Legend</li><ul>
+            <li>The population density layer is actually uses a <b>renderer</b> with a custom color map to make it easier to differentiate it from the radiance layer.</li>
+        </ul>
+        <li>Layer List</li><ul>
+            <li>Ability to turn off the layers.</li>
+            <li>Ability to open a <b>slider</b> that can adjust the opacity of either layer on the fly.</li>
+        </ul>
+    </ul>
+
+    <!-- The map -->
+    <div id="viewDiv">
+
+
+
+        <!-- Map Components -->
+        <arcgis-map class="calcite-mode-dark" basemap="dark-gray" zoom="3">
+            <arcgis-fullscreen slot="top-left" visual-scale="m"></arcgis-fullscreen>
+            <arcgis-zoom reference-element="myMap" slot="top-left"></arcgis-zoom>
+            <arcgis-legend slot="bottom-right" legend-style="classic"></arcgis-legend>
+            <arcgis-layer-list reference-element="myMap" slot="bottom-right"></arcgis-layer-list>
+            <arcgis-coordinate-conversion slot="bottom-left" mode="capture"></arcgis-coordinate-conversion>
+            <arcgis-popup slot="popup""></arcgis-popup>
+        </arcgis-map>
+    </div>
+    
+    <!-- Info -->
+    <p style="font-size: 14px;">A website by Christopher Cureton.</br></br>
+        Population density data created by the Center for International Earth Science Information Network - CIESIN - Columbia University. Published by NASA Socioeconomic Data and Applications Center - SEDAC.</br>
+        Radiance data from ESRI, Earth Observation Group, NOAA, NASA.
+    </p>
+
+    
+</body>
+
+</html>
